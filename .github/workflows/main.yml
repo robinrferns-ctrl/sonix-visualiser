@@ -58,6 +58,9 @@ jobs:
           bash ./sonix_firmware_packer.sh
           test -s r1.upt
 
+      - name: Verify UPT chunk hashes
+        run: python3 sonix-packer/verify_upt.py sonix-packer/r1.upt
+
       - name: Save the installable R1 firmware
         uses: actions/upload-artifact@v4
         with:
