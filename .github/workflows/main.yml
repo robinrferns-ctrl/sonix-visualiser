@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - '.github/workflows/build-tape.yml'
+      - 'tape-now-playing-source.zip'
+      - 'sonix-tape-screen-port-files.zip'
 permissions:
   contents: write
 jobs:
@@ -32,18 +34,35 @@ jobs:
             python-is-python3 libglib2.0-dev libglib2.0-dev-bin libffi-dev libpcre3-dev xsltproc gtk-doc-tools
 
       - name: Find the tape files
+        shell: bash
         run: |
-          echo "--- repo root:"; ls -la
-          rm -rf /tmp/tape-unz && mkdir /tmp/tape-unz
-          if [ -f tape-repo/tape-alt.zip ]; then unzip -q -o tape-repo/tape-alt.zip -d /tmp/tape-unz; fi
-          APPLY=$(find /tmp/tape-unz ./tape-repo -name apply.sh -not -path '*/.git/*' 2>/dev/null | head -1)
+          echo "--- repo root:"
+          ls -la
+          rm -rf /tmp/tape-unz
+          mkdir -p /tmp/tape-unz
+
+          # The current tape repo uses these ZIP names, not tape-alt.zip.
+          for ZIP in tape-repo/tape-now-playing-source.zip tape-repo/sonix-tape-screen-port-files.zip; do
+            if [ -f "$ZIP" ]; then
+              DEST="/tmp/tape-unz/$(basename "${ZIP%.zip}")"
+              mkdir -p "$DEST"
+              unzip -q -o "$ZIP" -d "$DEST"
+            fi
+          done
+
+          APPLY=$(find /tmp/tape-unz ./tape-repo \
+            -type f -name apply.sh -not -path '*/.git/*' \
+            -print -quit 2>/dev/null)
+
           if [ -z "$APPLY" ]; then
-            echo "ERROR: apply.sh was not found. What is in the repo:"
-            find . -maxdepth 3 -not -path './.git/*' | head -80
+            echo "ERROR: apply.sh was not found inside the tape ZIPs or repo."
+            find /tmp/tape-unz ./tape-repo -maxdepth 6 \
+              -not -path '*/.git/*' -print | head -100
             exit 1
           fi
+
           echo "TAPE=$(dirname "$APPLY")" >> "$GITHUB_ENV"
-          echo "tape files are in: $(dirname "$APPLY")"
+          echo "Tape files found in: $(dirname "$APPLY")"
           cat "$(dirname "$APPLY")/VERSION" || true
 
       - name: Add the tape screen to the source
@@ -121,3 +140,4 @@ jobs:
             --notes "Copy r1.upt to the root of the R1's SD card and update from the player. Tape Now Playing is under Settings > Appearance."
 
 # END OF FILE - nothing should be below this line
+
